@@ -1,0 +1,185 @@
+import { Theme } from "../theme.slint";
+
+component ShortcutRow inherits Rectangle {
+    in property <string> action;
+    in property <string> keys;
+    in property <bool> show-divider: true;
+
+    height: 36px;
+
+    HorizontalLayout {
+        padding-left: 2px;
+        padding-right: 2px;
+        alignment: space-between;
+
+        Text {
+            text: root.action;
+            color: Theme.text-primary;
+            font-size: 12.5px;
+            vertical-alignment: center;
+        }
+
+        Rectangle {
+            height: 24px;
+            y: (parent.height - self.height) / 2;
+            border-radius: 5px;
+            background: Theme.bg-keycap;
+            border-width: 1px;
+            border-color: Theme.border;
+
+            HorizontalLayout {
+                padding-left: 8px;
+                padding-right: 8px;
+
+                Text {
+                    text: root.keys;
+                    color: Theme.text-secondary;
+                    font-size: 11px;
+                    font-weight: 600;
+                    vertical-alignment: center;
+                }
+            }
+        }
+    }
+
+    if root.show-divider : Rectangle {
+        y: parent.height - 1px;
+        width: parent.width;
+        height: 1px;
+        background: Theme.border-subtle;
+    }
+}
+
+export component ShortcutsModal inherits Rectangle {
+    callback close;
+
+    width: 470px;
+    height: 626px;
+    border-radius: 14px;
+    background: Theme.bg-surface;
+    border-width: 1px;
+    border-color: Theme.border;
+    drop-shadow-blur: 32px;
+    drop-shadow-offset-y: 12px;
+    drop-shadow-color: #00000088;
+
+    VerticalLayout {
+        // Header
+        Rectangle {
+            height: 52px;
+
+            HorizontalLayout {
+                padding-left: 20px;
+                padding-right: 14px;
+                alignment: space-between;
+
+                Text {
+                    text: "Keyboard Shortcuts";
+                    color: Theme.text-primary;
+                    font-size: 16px;
+                    font-weight: 700;
+                    vertical-alignment: center;
+                }
+
+                Rectangle {
+                    width: 28px;
+                    height: 28px;
+                    y: (parent.height - self.height) / 2;
+                    border-radius: 6px;
+                    background: close-touch.has-hover ? Theme.bg-hover : transparent;
+
+                    Path {
+                        width: 13px;
+                        height: 13px;
+                        x: (parent.width - self.width) / 2;
+                        y: (parent.height - self.height) / 2;
+                        viewbox-x: 0;
+                        viewbox-y: 0;
+                        viewbox-width: 24;
+                        viewbox-height: 24;
+                        commands: "M 6 6 L 18 18 M 18 6 L 6 18";
+                        stroke: Theme.text-secondary;
+                        stroke-width: 2;
+                    }
+
+                    close-touch := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => { root.close(); }
+                    }
+                }
+            }
+
+            Rectangle {
+                y: parent.height - 1px;
+                width: parent.width;
+                height: 1px;
+                background: Theme.border-subtle;
+            }
+        }
+
+        // Scrollable shortcut rows
+        Flickable {
+            vertical-stretch: 1;
+            viewport-height: sc-rows.preferred-height + 24px;
+            clip: true;
+
+            sc-rows := VerticalLayout {
+                padding-left: 20px;
+                padding-right: 20px;
+                padding-top: 8px;
+                padding-bottom: 8px;
+
+                ShortcutRow { action: "Open PDF file"; keys: "Ctrl + O"; }
+                ShortcutRow { action: "Find text in document"; keys: "Ctrl + F"; }
+                ShortcutRow { action: "Toggle left sidebar"; keys: "F9"; }
+                ShortcutRow { action: "Blue Light Filter"; keys: "Ctrl + B"; }
+                ShortcutRow { action: "Night / Inverted colors"; keys: "Ctrl + I"; }
+                ShortcutRow { action: "Presentation mode"; keys: "F5"; }
+                ShortcutRow { action: "Print document"; keys: "Ctrl + P"; }
+                ShortcutRow { action: "Zoom in / out"; keys: "Ctrl + + / −"; }
+                ShortcutRow { action: "Reset zoom (100%)"; keys: "Ctrl + 0"; }
+                ShortcutRow { action: "Close current PDF tab"; keys: "Ctrl + W"; }
+                ShortcutRow { action: "Switch to next PDF tab"; keys: "Ctrl + Right"; }
+                ShortcutRow { action: "Rotate clockwise"; keys: "Ctrl + R"; }
+                ShortcutRow { action: "Next / Previous page"; keys: "J / K or PgDn / PgUp"; }
+                ShortcutRow { action: "First / Last page"; keys: "Home / End"; }
+                ShortcutRow { action: "Toggle dark chrome"; keys: "Ctrl + D"; show-divider: false; }
+            }
+        }
+
+        // Footer
+        Rectangle {
+            height: 56px;
+
+            Rectangle {
+                y: 0;
+                width: parent.width;
+                height: 1px;
+                background: Theme.border-subtle;
+            }
+
+            Rectangle {
+                width: 82px;
+                height: 34px;
+                x: parent.width - self.width - 18px;
+                y: (parent.height - self.height) / 2;
+                border-radius: 7px;
+                background: Theme.text-primary;
+
+                Text {
+                    text: "Close";
+                    color: Theme.dark-mode ? #111114 : #ffffff;
+                    font-size: 13px;
+                    font-weight: 700;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
+
+                TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => { root.close(); }
+                }
+            }
+        }
+    }
+}

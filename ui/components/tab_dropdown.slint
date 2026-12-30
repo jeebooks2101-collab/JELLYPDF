@@ -1,0 +1,188 @@
+import { Theme } from "../theme.slint";
+import { TabItem } from "../types.slint";
+
+export component TabDropdown inherits Rectangle {
+    in property <[TabItem]> tabs: [];
+    in property <int> tab-count: 0;
+
+    callback open-pdf;
+    callback select-tab(int);
+    callback close-tab(int);
+
+    width: 390px;
+    height: min(420px, max(128px, 60px + root.tab-count * 58px));
+    border-radius: 12px;
+    background: Theme.bg-surface;
+    border-width: 1px;
+    border-color: Theme.border;
+    drop-shadow-blur: 24px;
+    drop-shadow-offset-y: 8px;
+    drop-shadow-color: #00000066;
+
+    VerticalLayout {
+        padding: 12px;
+        spacing: 8px;
+
+        // Header row: "Open PDF Tabs (N)" + "+ Open PDF"
+        HorizontalLayout {
+            height: 26px;
+            alignment: space-between;
+
+            Text {
+                text: "Open PDF Tabs (" + root.tab-count + ")";
+                color: Theme.text-secondary;
+                font-size: 12.5px;
+                font-weight: 500;
+                vertical-alignment: center;
+            }
+
+            Rectangle {
+                height: 26px;
+                border-radius: 6px;
+                background: add-touch.has-hover ? Theme.accent-soft : transparent;
+
+                HorizontalLayout {
+                    padding-left: 8px;
+                    padding-right: 8px;
+                    spacing: 4px;
+
+                    Text {
+                        text: "+ Open PDF";
+                        color: Theme.accent;
+                        font-size: 12.5px;
+                        font-weight: 600;
+                        vertical-alignment: center;
+                    }
+                }
+
+                add-touch := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => { root.open-pdf(); }
+                }
+            }
+        }
+
+        if root.tab-count == 0 : Rectangle {
+            height: 52px;
+            Text {
+                text: "No PDF documents open yet";
+                color: Theme.text-muted;
+                font-size: 12.5px;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+        }
+
+        Flickable {
+            vertical-stretch: 1;
+            viewport-height: root.tab-count * 56px;
+
+            VerticalLayout {
+                spacing: 4px;
+
+                for tab in root.tabs : Rectangle {
+                    height: 52px;
+                    border-radius: 9px;
+                    background: tab.is-active ? Theme.bg-active-card :
+                                row-touch.has-hover ? Theme.bg-hover : transparent;
+
+                    row-touch := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => { root.select-tab(tab.index); }
+                    }
+
+                    HorizontalLayout {
+                        padding-left: 12px;
+                        padding-right: 10px;
+                        spacing: 10px;
+                        alignment: space-between;
+
+                        // Active checkmark or document icon
+                        Rectangle {
+                            width: 18px;
+                            height: 18px;
+                            y: (parent.height - self.height) / 2;
+
+                            if tab.is-active : Path {
+                                width: 15px;
+                                height: 15px;
+                                x: 1px;
+                                y: 1px;
+                                viewbox-x: 0;
+                                viewbox-y: 0;
+                                viewbox-width: 24;
+                                viewbox-height: 24;
+                                commands: "M 5 13 L 9.5 17.5 L 19 7";
+                                stroke: Theme.accent;
+                                stroke-width: 2.3;
+                            }
+
+                            if !tab.is-active : Path {
+                                width: 15px;
+                                height: 15px;
+                                x: 1px;
+                                y: 1px;
+                                viewbox-x: 0;
+                                viewbox-y: 0;
+                                viewbox-width: 24;
+                                viewbox-height: 24;
+                                commands: "M 6 3 L 14 3 L 19 8 L 19 21 L 6 21 Z M 14 3 L 14 8 L 19 8 M 9 13 L 16 13 M 9 17 L 16 17";
+                                stroke: Theme.text-muted;
+                                stroke-width: 1.7;
+                            }
+                        }
+
+                        // Filename + "Page X of Y"
+                        VerticalLayout {
+                            horizontal-stretch: 1;
+                            alignment: center;
+                            spacing: 2px;
+
+                            Text {
+                                text: tab.title;
+                                color: Theme.text-primary;
+                                font-size: 12.5px;
+                                font-weight: tab.is-active ? 700 : 600;
+                                overflow: elide;
+                            }
+
+                            Text {
+                                text: tab.subtitle;
+                                color: Theme.text-secondary;
+                                font-size: 11.5px;
+                            }
+                        }
+
+                        // Close button
+                        Rectangle {
+                            width: 24px;
+                            height: 24px;
+                            y: (parent.height - self.height) / 2;
+                            border-radius: 5px;
+                            background: close-touch.has-hover ? Theme.border : transparent;
+
+                            Path {
+                                width: 11px;
+                                height: 11px;
+                                x: (parent.width - self.width) / 2;
+                                y: (parent.height - self.height) / 2;
+                                viewbox-x: 0;
+                                viewbox-y: 0;
+                                viewbox-width: 24;
+                                viewbox-height: 24;
+                                commands: "M 6 6 L 18 18 M 18 6 L 6 18";
+                                stroke: Theme.text-secondary;
+                                stroke-width: 2;
+                            }
+
+                            close-touch := TouchArea {
+                                mouse-cursor: pointer;
+                                clicked => { root.close-tab(tab.index); }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,92 @@
+import { Theme } from "../theme.slint";
+
+component FloatingCircleButton inherits Rectangle {
+    callback clicked;
+
+    width: 42px;
+    height: 42px;
+    border-radius: 21px;
+    background: touch.has-hover ? Theme.fab-hover : Theme.fab-bg;
+    drop-shadow-blur: 10px;
+    drop-shadow-offset-y: 3px;
+    drop-shadow-color: #00000055;
+
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+
+    @children
+}
+
+export component FloatingControls inherits Rectangle {
+    callback fit-page;
+    callback zoom-in;
+    callback zoom-out;
+
+    width: 42px;
+    height: 150px;
+    background: transparent;
+
+    VerticalLayout {
+        spacing: 12px;
+        alignment: end;
+
+        // Fullscreen / Fit Page button
+        FloatingCircleButton {
+            clicked => { root.fit-page(); }
+
+            Path {
+                width: 18px;
+                height: 18px;
+                x: (parent.width - self.width) / 2;
+                y: (parent.height - self.height) / 2;
+                viewbox-x: 0;
+                viewbox-y: 0;
+                viewbox-width: 24;
+                viewbox-height: 24;
+                commands: "M 4 9 L 4 4 L 9 4 M 15 4 L 20 4 L 20 9 M 20 15 L 20 20 L 15 20 M 9 20 L 4 20 L 4 15";
+                stroke: Theme.fab-fg;
+                stroke-width: 2.1;
+            }
+        }
+
+        // Zoom In (+)
+        FloatingCircleButton {
+            clicked => { root.zoom-in(); }
+
+            Path {
+                width: 16px;
+                height: 16px;
+                x: (parent.width - self.width) / 2;
+                y: (parent.height - self.height) / 2;
+                viewbox-x: 0;
+                viewbox-y: 0;
+                viewbox-width: 24;
+                viewbox-height: 24;
+                commands: "M 12 5 L 12 19 M 5 12 L 19 12";
+                stroke: Theme.fab-fg;
+                stroke-width: 2.3;
+            }
+        }
+
+        // Zoom Out (-)
+        FloatingCircleButton {
+            clicked => { root.zoom-out(); }
+
+            Path {
+                width: 16px;
+                height: 16px;
+                x: (parent.width - self.width) / 2;
+                y: (parent.height - self.height) / 2;
+                viewbox-x: 0;
+                viewbox-y: 0;
+                viewbox-width: 24;
+                viewbox-height: 24;
+                commands: "M 5 12 L 19 12";
+                stroke: Theme.fab-fg;
+                stroke-width: 2.3;
+            }
+        }
+    }
+}

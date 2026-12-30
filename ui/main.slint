@@ -1,0 +1,590 @@
+import { Theme } from "theme.slint";
+import { TabItem, PageViewItem, ThumbnailItem, OutlineRow, BookmarkRow, SearchHitItem } from "types.slint";
+import { TopBar } from "components/top_bar.slint";
+import { TabDropdown } from "components/tab_dropdown.slint";
+import { Sidebar } from "components/sidebar.slint";
+import { PdfCanvas } from "components/canvas.slint";
+import { FloatingControls } from "components/floating_controls.slint";
+import { BlueLightPopover } from "components/blue_light_popover.slint";
+import { ViewMenu } from "components/view_menu.slint";
+import { SettingsModal } from "modals/settings_modal.slint";
+import { ShortcutsModal } from "modals/shortcuts_modal.slint";
+import { PropertiesModal } from "modals/properties_modal.slint";
+
+export { Theme, TabItem, PageViewItem, ThumbnailItem, OutlineRow, BookmarkRow, SearchHitItem }
+
+export component MainWindow inherits Window {
+    title: "Jelly Reader";
+    icon: @image-url("../assets/logo.png");
+    preferred-width: 1280px;
+    preferred-height: 820px;
+    min-width: 820px;
+    min-height: 540px;
+    background: Theme.bg-canvas;
+
+    // App version & branding
+    in-out property <string> app-version-label: "JELLY READER VERSION 1.0.0";
+
+    // Document & tab state
+    in-out property <bool> has-document: false;
+    in-out property <string> active-doc-title: "Jelly Reader";
+    in-out property <int> tab-count: 0;
+    in-out property <[TabItem]> tabs-model: [];
+    in-out property <int> current-page-number: 0;
+    in-out property <int> total-pages: 0;
+    in-out property <int> zoom-percent: 100;
+    in-out property <int> rotation-degrees: 0;
+    in-out property <bool> active-page-bookmarked: false;
+
+    // Chrome & preferences
+    in-out property <bool> dark-mode: true;
+    in-out property <int> color-theme-index: 0;
+    in-out property <int> memory-profile-index: 1;
+    in-out property <int> engine-index: 0;
+    in-out property <bool> engine-zpdf-available: true;
+    in-out property <bool> engine-mupdf-available: false;
+    in-out property <bool> engine-pdfium-available: false;
+    in-out property <string> engine-status-text: "Pure-Rust zpdf backend active (zero native C dependencies).";
+    in-out property <string> engine-build-hint: "cargo build --release --features engine-zpdf";
+    in-out property <string> cache-usage-text: "0.0 MB / 168 MB cache";
+
+    // Blue Light Filter
+    in-out property <bool> blue-light-enabled: true;
+    in-out property <int> blue-light-preset-index: 1;
+    in-out property <float> blue-light-warmth: 0.20;
+    in-out property <float> blue-light-brightness: 0.96;
+    in-out property <bool> blue-light-tint-window: true;
+
+    // View modes
+    in-out property <bool> continuous-scroll: true;
+    in-out property <bool> dual-page: false;
+    in-out property <bool> night-invert-pdf: false;
+    in-out property <bool> sidebar-visible: true;
+    in-out property <int> sidebar-mode-index: 0;
+
+    // Models
+    in-out property <[PageViewItem]> canvas-pages-model: [];
+    in-out property <[ThumbnailItem]> thumbnails-model: [];
+    in-out property <[OutlineRow]> outline-model: [];
+    in-out property <[BookmarkRow]> bookmarks-model: [];
+    in-out property <[string]> attachments-model: [];
+    in-out property <[SearchHitItem]> search-results-model: [];
+    in-out property <int> search-result-count: 0;
+
+    // Properties modal values
+    in-out property <string> prop-title: "—";
+    in-out property <string> prop-author: "—";
+    in-out property <string> prop-subject: "—";
+    in-out property <string> prop-creator: "—";
+    in-out property <string> prop-producer: "—";
+    in-out property <string> prop-version: "—";
+    in-out property <string> prop-pages: "0";
+    in-out property <string> prop-size: "0 B";
+    in-out property <string> prop-engine: "zpdf";
+    in-out property <string> prop-path: "—";
+
+    // Toast notification
+    in-out property <bool> show-toast: false;
+    in-out property <string> status-toast: "";
+
+    // Local popover/modal visibility
+    property <bool> tab-dropdown-open: false;
+    property <bool> blue-light-popover-open: false;
+    property <bool> view-menu-open: false;
+    property <bool> settings-open: false;
+    property <bool> shortcuts-open: false;
+    property <bool> properties-open: false;
+    property <bool> search-open: false;
+    property <bool> presentation-mode: false;
+
+    // Callbacks connected to Rust backend
+    callback open-pdf;
+    callback select-tab(int);
+    callback close-tab(int);
+    callback close-active-tab;
+    callback next-tab;
+    callback goto-page(int);
+    callback next-page;
+    callback prev-page;
+    callback first-page;
+    callback last-page;
+    callback zoom-in;
+    callback zoom-out;
+    callback zoom-reset;
+    callback fit-page(float, float);
+    callback fit-width(float, float);
+    callback rotate-cw;
+    callback toggle-dark-mode;
+    callback set-dark-mode(bool);
+    callback set-color-theme(int);
+    callback toggle-blue-light;
+    callback set-blue-light-preset(int);
+    callback set-blue-light-warmth(float);
+    callback set-blue-light-brightness(float);
+    callback set-blue-light-tint-window(bool);
+    callback reset-blue-light;
+    callback set-engine(int);
+    callback set-memory-profile(int);
+    callback toggle-continuous;
+    callback toggle-dual-page;
+    callback toggle-night-invert;
+    callback toggle-sidebar;
+    callback set-sidebar-mode(int);
+    callback toggle-bookmark-current;
+    callback search-query-changed(string);
+    callback print-document;
+    callback dismiss-toast;
+
+    function close-popovers() {
+        root.tab-dropdown-open = false;
+        root.blue-light-popover-open = false;
+        root.view-menu-open = false;
+    }
+
+    // Global keyboard shortcut handler
+    key-scope := FocusScope {
+        width: parent.width;
+        height: parent.height;
+
+        key-pressed(event) => {
+            if (event.text == Key.Escape) {
+                if (root.presentation-mode) {
+                    root.presentation-mode = false;
+                } else if (root.shortcuts-open) {
+                    root.shortcuts-open = false;
+                } else if (root.properties-open) {
+                    root.properties-open = false;
+                } else if (root.settings-open) {
+                    root.settings-open = false;
+                } else if (root.search-open) {
+                    root.search-open = false;
+                } else {
+                    root.close-popovers();
+                }
+                return accept;
+            }
+            if (event.text == Key.F9) {
+                root.toggle-sidebar();
+                return accept;
+            }
+            if (event.text == Key.F5) {
+                root.close-popovers();
+                root.presentation-mode = !root.presentation-mode;
+                return accept;
+            }
+            if (event.text == Key.PageDown) {
+                root.next-page();
+                return accept;
+            }
+            if (event.text == Key.PageUp) {
+                root.prev-page();
+                return accept;
+            }
+            if (event.text == Key.Home) {
+                root.first-page();
+                return accept;
+            }
+            if (event.text == Key.End) {
+                root.last-page();
+                return accept;
+            }
+            if (event.modifiers.control) {
+                if (event.text == "o" || event.text == "O") {
+                    root.open-pdf();
+                    return accept;
+                }
+                if (event.text == "f" || event.text == "F") {
+                    root.search-open = !root.search-open;
+                    return accept;
+                }
+                if (event.text == "b" || event.text == "B") {
+                    root.toggle-blue-light();
+                    return accept;
+                }
+                if (event.text == "i" || event.text == "I") {
+                    root.toggle-night-invert();
+                    return accept;
+                }
+                if (event.text == "p" || event.text == "P") {
+                    root.print-document();
+                    return accept;
+                }
+                if (event.text == "d" || event.text == "D") {
+                    root.toggle-dark-mode();
+                    return accept;
+                }
+                if (event.text == "w" || event.text == "W") {
+                    root.close-active-tab();
+                    return accept;
+                }
+                if (event.text == Key.RightArrow) {
+                    root.next-tab();
+                    return accept;
+                }
+                if (event.text == "r" || event.text == "R") {
+                    root.rotate-cw();
+                    return accept;
+                }
+                if (event.text == "+" || event.text == "=") {
+                    root.zoom-in();
+                    return accept;
+                }
+                if (event.text == "-") {
+                    root.zoom-out();
+                    return accept;
+                }
+                if (event.text == "0") {
+                    root.zoom-reset();
+                    return accept;
+                }
+            } else {
+                if (event.text == "j" || event.text == "J") {
+                    root.next-page();
+                    return accept;
+                }
+                if (event.text == "k" || event.text == "K") {
+                    root.prev-page();
+                    return accept;
+                }
+            }
+            return reject;
+        }
+
+        // Main App Layout
+        VerticalLayout {
+            width: parent.width;
+            height: parent.height;
+
+            if !root.presentation-mode : TopBar {
+                active-doc-title: root.active-doc-title;
+                tab-count: root.tab-count;
+                has-document: root.has-document;
+                current-page: root.current-page-number;
+                total-pages: root.total-pages;
+                sidebar-visible: root.sidebar-visible;
+                search-open: root.search-open;
+                tab-dropdown-open: root.tab-dropdown-open;
+                blue-light-enabled: root.blue-light-enabled;
+                blue-light-popover-open: root.blue-light-popover-open;
+                view-menu-open: root.view-menu-open;
+                active-page-bookmarked: root.active-page-bookmarked;
+
+                toggle-search => {
+                    root.close-popovers();
+                    root.search-open = !root.search-open;
+                }
+                open-pdf => {
+                    root.close-popovers();
+                    root.open-pdf();
+                }
+                toggle-sidebar => { root.toggle-sidebar(); }
+                toggle-bookmark => { root.toggle-bookmark-current(); }
+                toggle-tab-dropdown => {
+                    if (root.tab-dropdown-open) {
+                        root.close-popovers();
+                    } else {
+                        root.close-popovers();
+                        root.tab-dropdown-open = true;
+                    }
+                }
+                goto-page(p) => { root.goto-page(p); }
+                toggle-dark-mode => { root.toggle-dark-mode(); }
+                toggle-blue-light-popover => {
+                    if (root.blue-light-popover-open) {
+                        root.close-popovers();
+                    } else {
+                        root.close-popovers();
+                        root.blue-light-popover-open = true;
+                    }
+                }
+                toggle-view-menu => {
+                    if (root.view-menu-open) {
+                        root.close-popovers();
+                    } else {
+                        root.close-popovers();
+                        root.view-menu-open = true;
+                    }
+                }
+                open-settings => {
+                    root.close-popovers();
+                    root.settings-open = true;
+                }
+            }
+
+            HorizontalLayout {
+                vertical-stretch: 1;
+
+                if root.sidebar-visible && !root.presentation-mode : Sidebar {
+                    mode-index: root.sidebar-mode-index;
+                    thumbnails: root.thumbnails-model;
+                    outline: root.outline-model;
+                    bookmarks: root.bookmarks-model;
+                    attachments: root.attachments-model;
+
+                    set-mode(idx) => { root.set-sidebar-mode(idx); }
+                    select-page(p) => { root.goto-page(p); }
+                }
+
+                canvas-area := Rectangle {
+                    horizontal-stretch: 1;
+
+                    PdfCanvas {
+                        width: parent.width;
+                        height: parent.height;
+                        has-document: root.has-document;
+                        continuous: root.continuous-scroll;
+                        dual-page: root.dual-page;
+                        night-invert: root.night-invert-pdf;
+                        presentation-mode: root.presentation-mode;
+                        search-open: root.search-open;
+                        search-result-count: root.search-result-count;
+                        pages: root.canvas-pages-model;
+                        search-results: root.search-results-model;
+                        blue-light-enabled: root.blue-light-enabled;
+                        tint-entire-window: root.blue-light-tint-window;
+
+                        open-pdf => { root.open-pdf(); }
+                        search-query-changed(q) => { root.search-query-changed(q); }
+                        close-search => { root.search-open = false; }
+                        jump-to-page(p) => { root.goto-page(p); }
+                        exit-presentation => { root.presentation-mode = false; }
+                    }
+
+                    // Bottom-right floating circular zoom & fit buttons
+                    if root.has-document && !root.presentation-mode : FloatingControls {
+                        x: parent.width - self.width - 18px;
+                        y: parent.height - self.height - 18px;
+
+                        fit-page => { root.fit-page(canvas-area.width / 1px, canvas-area.height / 1px); }
+                        zoom-in => { root.zoom-in(); }
+                        zoom-out => { root.zoom-out(); }
+                    }
+                }
+            }
+        }
+
+        // Click-outside catcher when any popover is open
+        if root.tab-dropdown-open || root.blue-light-popover-open || root.view-menu-open : TouchArea {
+            width: parent.width;
+            height: parent.height;
+            clicked => { root.close-popovers(); }
+        }
+
+        // Centered Multi-PDF Tab Switcher Dropdown
+        if root.tab-dropdown-open : TabDropdown {
+            x: (parent.width - self.width) / 2;
+            y: 52px;
+            tabs: root.tabs-model;
+            tab-count: root.tab-count;
+
+            open-pdf => {
+                root.close-popovers();
+                root.open-pdf();
+            }
+            select-tab(idx) => {
+                root.close-popovers();
+                root.select-tab(idx);
+            }
+            close-tab(idx) => {
+                root.close-tab(idx);
+            }
+        }
+
+        // Top-right Blue Light Filter Popover
+        if root.blue-light-popover-open : BlueLightPopover {
+            x: parent.width - self.width - 42px;
+            y: 52px;
+            enabled: root.blue-light-enabled;
+            preset-index: root.blue-light-preset-index;
+            warmth: root.blue-light-warmth;
+            brightness: root.blue-light-brightness;
+            tint-entire-window: root.blue-light-tint-window;
+
+            toggle-enabled => { root.toggle-blue-light(); }
+            select-preset(idx) => { root.set-blue-light-preset(idx); }
+            set-warmth(v) => { root.set-blue-light-warmth(v); }
+            set-brightness(v) => { root.set-blue-light-brightness(v); }
+            toggle-tint-window => { root.set-blue-light-tint-window(!root.blue-light-tint-window); }
+            reset-filter => { root.reset-blue-light(); }
+        }
+
+        // Top-right Overflow / View Menu
+        if root.view-menu-open : ViewMenu {
+            x: parent.width - self.width - 14px;
+            y: 52px;
+            zoom-percent: root.zoom-percent;
+            continuous: root.continuous-scroll;
+            dual-page: root.dual-page;
+
+            rotate-cw => {
+                root.rotate-cw();
+                root.close-popovers();
+            }
+            fit-page => {
+                root.fit-page(canvas-area.width / 1px, canvas-area.height / 1px);
+                root.close-popovers();
+            }
+            fit-width => {
+                root.fit-width(canvas-area.width / 1px, canvas-area.height / 1px);
+                root.close-popovers();
+            }
+            toggle-continuous => {
+                root.toggle-continuous();
+                root.close-popovers();
+            }
+            toggle-dual-page => {
+                root.toggle-dual-page();
+                root.close-popovers();
+            }
+            toggle-presentation => {
+                root.close-popovers();
+                root.presentation-mode = !root.presentation-mode;
+            }
+            open-properties => {
+                root.close-popovers();
+                root.properties-open = true;
+            }
+            open-shortcuts => {
+                root.close-popovers();
+                root.shortcuts-open = true;
+            }
+        }
+
+        // Settings Modal
+        if root.settings-open : Rectangle {
+            width: parent.width;
+            height: parent.height;
+            background: Theme.bg-modal-backdrop;
+
+            TouchArea {
+                clicked => { root.settings-open = false; }
+            }
+
+            SettingsModal {
+                x: (parent.width - self.width) / 2;
+                y: (parent.height - self.height) / 2;
+                height: min(700px, parent.height - 32px);
+                dark-mode: root.dark-mode;
+                color-theme-index: root.color-theme-index;
+                engine-index: root.engine-index;
+                engine-zpdf-available: root.engine-zpdf-available;
+                engine-mupdf-available: root.engine-mupdf-available;
+                engine-pdfium-available: root.engine-pdfium-available;
+                engine-status-text: root.engine-status-text;
+                engine-build-hint: root.engine-build-hint;
+                memory-profile-index: root.memory-profile-index;
+                cache-usage-text: root.cache-usage-text;
+                continuous-scroll: root.continuous-scroll;
+                dual-page: root.dual-page;
+                night-invert-pdf: root.night-invert-pdf;
+                blue-light-enabled: root.blue-light-enabled;
+                blue-light-warmth: root.blue-light-warmth;
+                app-version-label: root.app-version-label;
+
+                close => { root.settings-open = false; }
+                set-dark-mode(d) => { root.set-dark-mode(d); }
+                set-color-theme(i) => { root.set-color-theme(i); }
+                set-engine(i) => { root.set-engine(i); }
+                set-memory-profile(i) => { root.set-memory-profile(i); }
+                toggle-continuous => { root.toggle-continuous(); }
+                toggle-dual-page => { root.toggle-dual-page(); }
+                toggle-night-invert => { root.toggle-night-invert(); }
+                toggle-blue-light => { root.toggle-blue-light(); }
+                open-shortcuts => {
+                    root.settings-open = false;
+                    root.shortcuts-open = true;
+                }
+            }
+        }
+
+        // Keyboard Shortcuts Modal
+        if root.shortcuts-open : Rectangle {
+            width: parent.width;
+            height: parent.height;
+            background: Theme.bg-modal-backdrop;
+
+            TouchArea {
+                clicked => { root.shortcuts-open = false; }
+            }
+
+            ShortcutsModal {
+                x: (parent.width - self.width) / 2;
+                y: (parent.height - self.height) / 2;
+                height: min(626px, parent.height - 32px);
+                close => { root.shortcuts-open = false; }
+            }
+        }
+
+        // Document Properties Modal
+        if root.properties-open : Rectangle {
+            width: parent.width;
+            height: parent.height;
+            background: Theme.bg-modal-backdrop;
+
+            TouchArea {
+                clicked => { root.properties-open = false; }
+            }
+
+            PropertiesModal {
+                x: (parent.width - self.width) / 2;
+                y: (parent.height - self.height) / 2;
+                prop-title: root.prop-title;
+                prop-author: root.prop-author;
+                prop-subject: root.prop-subject;
+                prop-creator: root.prop-creator;
+                prop-producer: root.prop-producer;
+                prop-version: root.prop-version;
+                prop-pages: root.prop-pages;
+                prop-size: root.prop-size;
+                prop-engine: root.prop-engine;
+                prop-path: root.prop-path;
+                close => { root.properties-open = false; }
+            }
+        }
+
+        // Status toast notification
+        if root.show-toast && root.status-toast != "" : Rectangle {
+            x: (parent.width - self.width) / 2;
+            y: parent.height - 54px;
+            width: min(parent.width - 64px, 520px);
+            height: 36px;
+            border-radius: 18px;
+            background: Theme.dark-mode ? #2c2c34ee : #18181bee;
+            border-width: 1px;
+            border-color: Theme.border;
+            drop-shadow-blur: 14px;
+            drop-shadow-offset-y: 4px;
+            drop-shadow-color: #00000055;
+
+            Text {
+                x: 16px;
+                width: parent.width - 32px;
+                height: parent.height;
+                text: root.status-toast;
+                color: #ffffff;
+                font-size: 12px;
+                font-weight: 500;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+
+            TouchArea {
+                clicked => { root.dismiss-toast(); }
+            }
+        }
+
+        // Whole-window Blue Light Filter overlay (when "Tint entire window" is checked)
+        if root.blue-light-enabled && root.blue-light-tint-window : Rectangle {
+            width: parent.width;
+            height: parent.height;
+            background: Theme.blue-light-warm-color;
+        }
+
+        if root.blue-light-enabled && root.blue-light-tint-window : Rectangle {
+            width: parent.width;
+            height: parent.height;
+            background: Theme.blue-light-dim-color;
+        }
+    }
+}

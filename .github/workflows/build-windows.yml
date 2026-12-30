@@ -1,0 +1,184 @@
+name: Build Jelly Reader Windows 11 (.exe + Installer)
+
+on:
+  push:
+    branches:
+      - main
+      - master
+    tags:
+      - "v*"
+  pull_request:
+    branches:
+      - main
+      - master
+  workflow_dispatch:
+    inputs:
+      engine_feature:
+        description: "PDF rendering engine feature flag"
+        required: false
+        default: "engine-zpdf"
+        type: choice
+        options:
+          - engine-zpdf
+          - engine-mupdf
+          - engine-pdfium
+          - all-engines
+
+permissions:
+  contents: write
+
+env:
+  APP_VERSION: "1.0.0"
+  TARGET: x86_64-pc-windows-msvc
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build-windows:
+    name: Windows 11 x64 (.exe & Setup Installer)
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Rust stable toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ env.TARGET }}
+
+      - name: Cache Cargo dependencies and build artifacts
+        uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: "jelly-reader-windows-${{ inputs.engine_feature || 'engine-zpdf' }}"
+
+      - name: Setup Python for Windows icon generation
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Generate multi-resolution Windows .ico from assets/logo.png
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "assets\logo.png")) {
+            throw "Missing assets\logo.png required for Windows application and installer icon."
+          }
+          python -m pip install --upgrade pip pillow
+          python installer/make_icon.py
+
+      - name: Determine selected PDF engine feature
+        id: engine
+        shell: pwsh
+        run: |
+          $feat = "${{ inputs.engine_feature }}"
+          if ([string]::IsNullOrWhiteSpace($feat)) {
+            $feat = "engine-zpdf"
+          }
+          echo "feature=$feat" >> $env:GITHUB_OUTPUT
+          Write-Host "Building Jelly Reader v$env:APP_VERSION with feature: $feat"
+
+      - name: Run unit tests
+        shell: pwsh
+        run: |
+          cargo test --no-default-features --features "${{ steps.engine.outputs.feature }}"
+
+      - name: Build release Windows 11 executable (.exe)
+        shell: pwsh
+        run: |
+          cargo build --release --target "$env:TARGET" --no-default-features --features "${{ steps.engine.outputs.feature }}"
+
+      - name: Package portable .exe and .zip bundle
+        shell: pwsh
+        run: |
+          $distDir = "dist"
+          New-Item -ItemType Directory -Force -Path $distDir | Out-Null
+
+          $builtExe = "target\$env:TARGET\release\jelly-reader.exe"
+          if (-not (Test-Path $builtExe)) {
+            throw "Expected release executable not found at $builtExe"
+          }
+
+          $portableExe = "$distDir\JellyReader-$env:APP_VERSION-Windows-x64-Portable.exe"
+          Copy-Item -Path $builtExe -Destination $portableExe -Force
+
+          $stageDir = "$distDir\portable-stage"
+          New-Item -ItemType Directory -Force -Path $stageDir | Out-Null
+          Copy-Item -Path $builtExe -Destination "$stageDir\JellyReader.exe" -Force
+          Copy-Item -Path "README.md" -Destination "$stageDir\README.md" -Force
+          if (Test-Path "assets\logo.png") {
+            Copy-Item -Path "assets\logo.png" -Destination "$stageDir\logo.png" -Force
+          }
+
+          $portableZip = "$distDir\JellyReader-$env:APP_VERSION-Windows-x64-Portable.zip"
+          Compress-Archive -Path "$stageDir\*" -DestinationPath $portableZip -Force
+          Remove-Item -Path $stageDir -Recurse -Force
+
+      - name: Ensure Inno Setup 6 is available
+        shell: pwsh
+        run: |
+          $isccCandidates = @(
+            "C:\Program Files (x86)\Inno Setup 6\ISCC.exe",
+            "C:\Program Files\Inno Setup 6\ISCC.exe"
+          )
+          $found = $isccCandidates | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (-not $found) {
+            choco install innosetup -y --no-progress
+            $found = $isccCandidates | Where-Object { Test-Path $_ } | Select-Object -First 1
+          }
+          if (-not $found) {
+            throw "Inno Setup 6 compiler (ISCC.exe) could not be located."
+          }
+          echo "ISCC_PATH=$found" >> $env:GITHUB_ENV
+          Write-Host "Using Inno Setup compiler: $found"
+
+      - name: Build Windows 11 Setup Installer (.exe)
+        shell: pwsh
+        run: |
+          & "$env:ISCC_PATH" `
+            "/DMyAppVersion=$env:APP_VERSION" `
+            "/DMySourceExe=..\target\$env:TARGET\release\jelly-reader.exe" `
+            "installer\jelly-reader.iss"
+
+          $installer = "dist\JellyReader-$env:APP_VERSION-Windows-x64-Setup.exe"
+          if (-not (Test-Path $installer)) {
+            throw "Expected Windows installer not found at $installer"
+          }
+
+      - name: Generate SHA-256 checksums
+        shell: pwsh
+        run: |
+          Get-ChildItem -Path "dist" -File | Sort-Object Name | ForEach-Object {
+            $hash = (Get-FileHash -Path $_.FullName -Algorithm SHA256).Hash.ToLower()
+            "$hash  $($_.Name)"
+          } | Out-File -FilePath "dist\SHA256SUMS.txt" -Encoding ascii
+          Get-Content "dist\SHA256SUMS.txt"
+
+      - name: Upload standalone .exe & portable .zip artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: JellyReader-${{ env.APP_VERSION }}-Windows-x64-Portable
+          path: |
+            dist/JellyReader-${{ env.APP_VERSION }}-Windows-x64-Portable.exe
+            dist/JellyReader-${{ env.APP_VERSION }}-Windows-x64-Portable.zip
+            dist/SHA256SUMS.txt
+          retention-days: 30
+
+      - name: Upload Windows 11 Setup Installer (.exe) artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: JellyReader-${{ env.APP_VERSION }}-Windows-x64-Installer
+          path: |
+            dist/JellyReader-${{ env.APP_VERSION }}-Windows-x64-Setup.exe
+            dist/SHA256SUMS.txt
+          retention-days: 30
+
+      - name: Publish GitHub Release on version tags
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          name: "Jelly Reader ${{ github.ref_name }} (Windows 11)"
+          generate_release_notes: true
+          files: |
+            dist/JellyReader-${{ env.APP_VERSION }}-Windows-x64-Setup.exe
+            dist/JellyReader-${{ env.APP_VERSION }}-Windows-x64-Portable.exe
+            dist/JellyReader-${{ env.APP_VERSION }}-Windows-x64-Portable.zip
+            dist/SHA256SUMS.txt

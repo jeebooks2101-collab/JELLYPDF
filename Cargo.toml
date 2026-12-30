@@ -1,0 +1,70 @@
+[package]
+name = "jelly-reader"
+version = "1.0.0"
+edition = "2021"
+rust-version = "1.78"
+authors = ["Jelly Reader Contributors"]
+description = "High-performance multi-engine desktop PDF reader built purely in Rust and Slint."
+license = "MIT OR Apache-2.0"
+
+[features]
+# Pure-Rust default backend requiring zero external C/C++ libraries.
+default = ["engine-zpdf"]
+
+# Pure-Rust zpdf rendering engine (uses flate2 for FlateDecode streams).
+engine-zpdf = ["dep:flate2"]
+
+# Optional native MuPDF backend. Requires libmupdf development headers/libraries.
+# Build with: cargo build --release --features engine-mupdf
+engine-mupdf = ["dep:mupdf"]
+
+# Optional native PDFium backend. Requires pdfium shared library at runtime.
+# Build with: cargo build --release --features engine-pdfium
+engine-pdfium = ["dep:pdfium-render"]
+
+# Convenience feature for compiling all engines together.
+all-engines = ["engine-zpdf", "engine-mupdf", "engine-pdfium"]
+
+[dependencies]
+slint = { version = "1.9", features = ["std", "backend-winit", "renderer-femtovg", "renderer-software"] }
+rayon = "1.10"
+crossbeam-channel = "0.5"
+parking_lot = "0.12"
+lru = "0.12"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+toml = "0.8"
+directories = "5.0"
+rfd = "0.15"
+thiserror = "2.0"
+anyhow = "1.0"
+log = "0.4"
+env_logger = "0.11"
+image = { version = "0.25", default-features = false, features = ["png"] }
+
+# Feature-gated PDF engine dependencies.
+flate2 = { version = "1.0", optional = true }
+mupdf = { version = "0.5", optional = true }
+pdfium-render = { version = "0.8", optional = true }
+
+[build-dependencies]
+slint-build = "1.9"
+
+[target.'cfg(windows)'.build-dependencies]
+winresource = "0.1"
+
+[profile.dev]
+opt-level = 1
+
+[profile.dev.package."*"]
+opt-level = 2
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+strip = "symbols"
+
+[[bin]]
+name = "jelly-reader"
+path = "src/main.rs"

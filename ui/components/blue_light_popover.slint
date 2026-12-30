@@ -1,0 +1,343 @@
+import { Theme } from "../theme.slint";
+
+component CustomSlider inherits Rectangle {
+    in-out property <float> value: 0.5;
+    in property <float> minimum: 0.0;
+    in property <float> maximum: 1.0;
+    in property <color> track-fill: #f59e0b;
+
+    callback changed(float);
+
+    height: 22px;
+    background: transparent;
+
+    property <float> normalized: (root.value - root.minimum) / max(0.001, root.maximum - root.minimum);
+
+    // Background track
+    Rectangle {
+        y: (parent.height - self.height) / 2;
+        width: parent.width;
+        height: 4px;
+        border-radius: 2px;
+        background: Theme.border-strong;
+    }
+
+    // Active filled track
+    Rectangle {
+        y: (parent.height - self.height) / 2;
+        width: max(4px, parent.width * clamp(root.normalized, 0.0, 1.0));
+        height: 4px;
+        border-radius: 2px;
+        background: root.track-fill;
+    }
+
+    // White circular thumb
+    Rectangle {
+        width: 16px;
+        height: 16px;
+        x: clamp(parent.width * root.normalized - 8px, 0px, parent.width - 16px);
+        y: (parent.height - self.height) / 2;
+        border-radius: 8px;
+        background: #ffffff;
+        border-width: 1px;
+        border-color: Theme.border;
+        drop-shadow-blur: 4px;
+        drop-shadow-offset-y: 1px;
+        drop-shadow-color: #00000033;
+    }
+
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        pointer-event(event) => {
+            if (event.kind == PointerEventKind.down || self.pressed) {
+                root.value = root.minimum + clamp(self.mouse-x / max(1px, self.width), 0.0, 1.0) * (root.maximum - root.minimum);
+                root.changed(root.value);
+            }
+        }
+        moved => {
+            if (self.pressed) {
+                root.value = root.minimum + clamp(self.mouse-x / max(1px, self.width), 0.0, 1.0) * (root.maximum - root.minimum);
+                root.changed(root.value);
+            }
+        }
+    }
+}
+
+component PresetPill inherits Rectangle {
+    in property <string> label;
+    in property <bool> selected: false;
+    callback clicked;
+
+    horizontal-stretch: 1;
+    height: 28px;
+    border-radius: 7px;
+    background: root.selected ? Theme.bg-surface :
+                touch.has-hover ? Theme.bg-hover : transparent;
+    drop-shadow-blur: root.selected ? 4px : 0px;
+    drop-shadow-offset-y: root.selected ? 1px : 0px;
+    drop-shadow-color: #00000022;
+
+    Text {
+        text: root.label;
+        color: root.selected ? Theme.text-primary : Theme.text-secondary;
+        font-size: 11.5px;
+        font-weight: root.selected ? 700 : 500;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+export component BlueLightPopover inherits Rectangle {
+    in property <bool> enabled: true;
+    in property <int> preset-index: 1; // 0=Off, 1=Soft, 2=Reading, 3=Amber, 4=Night
+    in property <float> warmth: 0.20;
+    in property <float> brightness: 0.96;
+    in property <bool> tint-entire-window: true;
+
+    callback toggle-enabled;
+    callback select-preset(int);
+    callback set-warmth(float);
+    callback set-brightness(float);
+    callback toggle-tint-window;
+    callback reset-filter;
+
+    width: 300px;
+    height: 256px;
+    border-radius: 14px;
+    background: Theme.bg-surface;
+    border-width: 1px;
+    border-color: Theme.border;
+    drop-shadow-blur: 24px;
+    drop-shadow-offset-y: 8px;
+    drop-shadow-color: #00000044;
+
+    VerticalLayout {
+        padding: 16px;
+        spacing: 14px;
+
+        // Header: amber eye icon + "Blue Light Filter" + toggle switch
+        HorizontalLayout {
+            height: 26px;
+            alignment: space-between;
+
+            HorizontalLayout {
+                spacing: 8px;
+
+                Path {
+                    width: 18px;
+                    height: 18px;
+                    y: (parent.height - self.height) / 2;
+                    viewbox-x: 0;
+                    viewbox-y: 0;
+                    viewbox-width: 24;
+                    viewbox-height: 24;
+                    commands: "M 2 12 C 5.5 6.5 8.8 5 12 5 C 15.2 5 18.5 6.5 22 12 C 18.5 17.5 15.2 19 12 19 C 8.8 19 5.5 17.5 2 12 Z M 12 9 A 3 3 0 1 0 12 15 A 3 3 0 1 0 12 9 Z";
+                    stroke: Theme.amber;
+                    stroke-width: 2;
+                }
+
+                Text {
+                    text: "Blue Light Filter";
+                    color: Theme.text-primary;
+                    font-size: 13.5px;
+                    font-weight: 700;
+                    vertical-alignment: center;
+                }
+            }
+
+            // Pill toggle switch
+            Rectangle {
+                width: 40px;
+                height: 22px;
+                y: (parent.height - self.height) / 2;
+                border-radius: 11px;
+                background: root.enabled ? Theme.amber : Theme.border-strong;
+
+                Rectangle {
+                    width: 18px;
+                    height: 18px;
+                    x: root.enabled ? 20px : 2px;
+                    y: 2px;
+                    border-radius: 9px;
+                    background: #ffffff;
+                    animate x { duration: 120ms; }
+                }
+
+                TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => { root.toggle-enabled(); }
+                }
+            }
+        }
+
+        // Segmented preset pills: Off, Soft, Reading, Amber, Night
+        Rectangle {
+            height: 34px;
+            border-radius: 9px;
+            background: Theme.bg-input;
+
+            HorizontalLayout {
+                padding: 3px;
+                spacing: 2px;
+
+                PresetPill { label: "Off"; selected: !root.enabled || root.preset-index == 0; clicked => { root.select-preset(0); } }
+                PresetPill { label: "Soft"; selected: root.enabled && root.preset-index == 1; clicked => { root.select-preset(1); } }
+                PresetPill { label: "Reading"; selected: root.enabled && root.preset-index == 2; clicked => { root.select-preset(2); } }
+                PresetPill { label: "Amber"; selected: root.enabled && root.preset-index == 3; clicked => { root.select-preset(3); } }
+                PresetPill { label: "Night"; selected: root.enabled && root.preset-index == 4; clicked => { root.select-preset(4); } }
+            }
+        }
+
+        // Warmth slider
+        VerticalLayout {
+            spacing: 4px;
+
+            HorizontalLayout {
+                alignment: space-between;
+                Text {
+                    text: "Warmth";
+                    color: Theme.text-primary;
+                    font-size: 12px;
+                    font-weight: 500;
+                }
+                Text {
+                    text: round(root.warmth * 100) + "%";
+                    color: Theme.text-secondary;
+                    font-size: 12px;
+                    font-weight: 600;
+                }
+            }
+
+            CustomSlider {
+                value: root.warmth;
+                minimum: 0.0;
+                maximum: 1.0;
+                track-fill: Theme.amber;
+                changed(val) => { root.set-warmth(val); }
+            }
+        }
+
+        // Brightness slider
+        VerticalLayout {
+            spacing: 4px;
+
+            HorizontalLayout {
+                alignment: space-between;
+                Text {
+                    text: "Brightness";
+                    color: Theme.text-primary;
+                    font-size: 12px;
+                    font-weight: 500;
+                }
+                Text {
+                    text: round(root.brightness * 100) + "%";
+                    color: Theme.text-secondary;
+                    font-size: 12px;
+                    font-weight: 600;
+                }
+            }
+
+            CustomSlider {
+                value: root.brightness;
+                minimum: 0.20;
+                maximum: 1.0;
+                track-fill: Theme.text-secondary;
+                changed(val) => { root.set-brightness(val); }
+            }
+        }
+
+        // Footer row: Tint entire window checkbox + Reset button
+        HorizontalLayout {
+            height: 24px;
+            alignment: space-between;
+
+            HorizontalLayout {
+                spacing: 8px;
+
+                Rectangle {
+                    width: 17px;
+                    height: 17px;
+                    y: (parent.height - self.height) / 2;
+                    border-radius: 4px;
+                    background: root.tint-entire-window ? Theme.amber : transparent;
+                    border-width: 1.5px;
+                    border-color: root.tint-entire-window ? Theme.amber : Theme.border-strong;
+
+                    if root.tint-entire-window : Path {
+                        width: 11px;
+                        height: 11px;
+                        x: (parent.width - self.width) / 2;
+                        y: (parent.height - self.height) / 2;
+                        viewbox-x: 0;
+                        viewbox-y: 0;
+                        viewbox-width: 24;
+                        viewbox-height: 24;
+                        commands: "M 5 13 L 9.5 17.5 L 19 7";
+                        stroke: #ffffff;
+                        stroke-width: 2.8;
+                    }
+
+                    TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => { root.toggle-tint-window(); }
+                    }
+                }
+
+                Text {
+                    text: "Tint entire window";
+                    color: Theme.text-secondary;
+                    font-size: 12px;
+                    vertical-alignment: center;
+
+                    TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => { root.toggle-tint-window(); }
+                    }
+                }
+            }
+
+            Rectangle {
+                width: 68px;
+                height: 24px;
+                border-radius: 6px;
+                background: reset-touch.has-hover ? Theme.bg-hover : transparent;
+
+                HorizontalLayout {
+                    spacing: 4px;
+                    alignment: center;
+
+                    Path {
+                        width: 13px;
+                        height: 13px;
+                        y: (parent.height - self.height) / 2;
+                        viewbox-x: 0;
+                        viewbox-y: 0;
+                        viewbox-width: 24;
+                        viewbox-height: 24;
+                        commands: "M 4 12 A 8 8 0 1 0 6.5 6.2 M 4 4 L 4 8 L 8 8";
+                        stroke: Theme.text-secondary;
+                        stroke-width: 2;
+                    }
+
+                    Text {
+                        text: "Reset";
+                        color: Theme.text-secondary;
+                        font-size: 12px;
+                        font-weight: 500;
+                        vertical-alignment: center;
+                    }
+                }
+
+                reset-touch := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => { root.reset-filter(); }
+                }
+            }
+        }
+    }
+}

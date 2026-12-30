@@ -1,0 +1,333 @@
+import { Theme } from "../theme.slint";
+import { PageViewItem, SearchHitItem } from "../types.slint";
+
+export component PdfCanvas inherits Rectangle {
+    in property <bool> has-document: false;
+    in property <bool> continuous: true;
+    in property <bool> dual-page: false;
+    in property <bool> night-invert: false;
+    in property <bool> presentation-mode: false;
+    in property <bool> search-open: false;
+    in property <int> search-result-count: 0;
+    in property <[PageViewItem]> pages: [];
+    in property <[SearchHitItem]> search-results: [];
+    in property <bool> blue-light-enabled: true;
+    in property <bool> tint-entire-window: true;
+
+    callback open-pdf;
+    callback search-query-changed(string);
+    callback close-search;
+    callback jump-to-page(int);
+    callback exit-presentation;
+
+    background: root.presentation-mode ? #08080a : Theme.bg-canvas;
+    clip: true;
+
+    // Empty state (welcome screen with Jelly Reader purple jelly PDF mascot)
+    if !root.has-document : Rectangle {
+        width: parent.width;
+        height: parent.height;
+
+        VerticalLayout {
+            width: 380px;
+            height: 310px;
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2 - 12px;
+            spacing: 14px;
+            alignment: center;
+
+            Image {
+                width: 112px;
+                height: 112px;
+                x: (parent.width - self.width) / 2;
+                source: @image-url("../../assets/logo.png");
+                image-fit: contain;
+            }
+
+            Text {
+                text: "Jelly Reader";
+                color: Theme.text-primary;
+                font-size: 26px;
+                font-weight: 700;
+                horizontal-alignment: center;
+            }
+
+            Text {
+                text: "Fast, lightweight multi-engine PDF reader\nbuilt purely in Rust and Slint.";
+                color: Theme.text-secondary;
+                font-size: 13px;
+                horizontal-alignment: center;
+                wrap: word-wrap;
+            }
+
+            Rectangle { height: 6px; }
+
+            Rectangle {
+                width: 168px;
+                height: 40px;
+                x: (parent.width - self.width) / 2;
+                border-radius: 9px;
+                background: open-touch.has-hover ? Theme.accent-hover : Theme.accent;
+
+                Text {
+                    text: "Open PDF  (Ctrl+O)";
+                    color: #ffffff;
+                    font-size: 13px;
+                    font-weight: 600;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
+
+                open-touch := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => { root.open-pdf(); }
+                }
+            }
+        }
+    }
+
+    // Active PDF viewport
+    if root.has-document : Flickable {
+        width: parent.width;
+        height: parent.height;
+        interactive: true;
+        viewport-width: max(parent.width, content-box.width);
+        viewport-height: max(parent.height, content-box.height);
+
+        content-box := Rectangle {
+            width: max(parent.width, root.dual-page ? 1160px : 760px);
+            height: max(parent.height, page-stack.preferred-height + 64px);
+
+            page-stack := VerticalLayout {
+                x: (parent.width - self.preferred-width) / 2;
+                y: 24px;
+                spacing: 20px;
+                alignment: start;
+
+                // Continuous scroll or single-page vertical stack
+                if !root.dual-page : VerticalLayout {
+                    spacing: 20px;
+                    alignment: center;
+
+                    for page in root.pages : Rectangle {
+                        width: page.width-px * 1px;
+                        height: page.height-px * 1px;
+                        x: (parent.width - self.width) / 2;
+                        background: root.night-invert ? #181a20 : #ffffff;
+                        border-radius: 2px;
+                        border-width: page.is-current && !root.presentation-mode ? 1px : 0px;
+                        border-color: Theme.border;
+                        drop-shadow-blur: 18px;
+                        drop-shadow-offset-y: 4px;
+                        drop-shadow-color: #00000055;
+                        clip: true;
+
+                        if page.is-ready : Image {
+                            width: parent.width;
+                            height: parent.height;
+                            source: page.image;
+                            image-fit: fill;
+                        }
+
+                        if !page.is-ready : Text {
+                            text: "Rendering page " + page.page-number + "...";
+                            color: Theme.text-muted;
+                            font-size: 13px;
+                            horizontal-alignment: center;
+                            vertical-alignment: center;
+                        }
+                    }
+                }
+
+                // Dual-page side-by-side spread
+                if root.dual-page : HorizontalLayout {
+                    spacing: 16px;
+                    alignment: center;
+
+                    for page in root.pages : Rectangle {
+                        width: page.width-px * 1px;
+                        height: page.height-px * 1px;
+                        background: root.night-invert ? #181a20 : #ffffff;
+                        border-radius: 2px;
+                        drop-shadow-blur: 18px;
+                        drop-shadow-offset-y: 4px;
+                        drop-shadow-color: #00000055;
+                        clip: true;
+
+                        if page.is-ready : Image {
+                            width: parent.width;
+                            height: parent.height;
+                            source: page.image;
+                            image-fit: fill;
+                        }
+
+                        if !page.is-ready : Text {
+                            text: "Rendering page " + page.page-number + "...";
+                            color: Theme.text-muted;
+                            font-size: 13px;
+                            horizontal-alignment: center;
+                            vertical-alignment: center;
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // Canvas-only Blue Light Filter overlay (when "Tint entire window" is unchecked)
+    if root.blue-light-enabled && !root.tint-entire-window : Rectangle {
+        width: parent.width;
+        height: parent.height;
+        background: Theme.blue-light-warm-color;
+    }
+
+    if root.blue-light-enabled && !root.tint-entire-window : Rectangle {
+        width: parent.width;
+        height: parent.height;
+        background: Theme.blue-light-dim-color;
+    }
+
+    // Floating Find / Search overlay (Ctrl+F)
+    if root.search-open && !root.presentation-mode : Rectangle {
+        x: 16px;
+        y: 12px;
+        width: 340px;
+        height: min(320px, root.search-result-count > 0 ? 110px + root.search-result-count * 44px : 52px);
+        border-radius: 10px;
+        background: Theme.bg-surface;
+        border-width: 1px;
+        border-color: Theme.border;
+        drop-shadow-blur: 18px;
+        drop-shadow-offset-y: 6px;
+        drop-shadow-color: #00000055;
+
+        VerticalLayout {
+            padding: 8px;
+            spacing: 6px;
+
+            HorizontalLayout {
+                height: 32px;
+                spacing: 6px;
+
+                Rectangle {
+                    horizontal-stretch: 1;
+                    border-radius: 6px;
+                    background: Theme.bg-input;
+                    border-width: 1px;
+                    border-color: search-input.has-focus ? Theme.accent : Theme.border;
+
+                    search-input := TextInput {
+                        x: 10px;
+                        width: parent.width - 20px;
+                        height: parent.height;
+                        color: Theme.text-primary;
+                        font-size: 12.5px;
+                        vertical-alignment: center;
+                        single-line: true;
+                        edited => { root.search-query-changed(self.text); }
+                    }
+                }
+
+                Text {
+                    text: root.search-result-count + " hits";
+                    color: Theme.text-muted;
+                    font-size: 11px;
+                    vertical-alignment: center;
+                }
+
+                Rectangle {
+                    width: 26px;
+                    height: 26px;
+                    y: (parent.height - self.height) / 2;
+                    border-radius: 5px;
+                    background: cls-touch.has-hover ? Theme.bg-hover : transparent;
+
+                    Path {
+                        width: 11px;
+                        height: 11px;
+                        x: (parent.width - self.width) / 2;
+                        y: (parent.height - self.height) / 2;
+                        viewbox-x: 0;
+                        viewbox-y: 0;
+                        viewbox-width: 24;
+                        viewbox-height: 24;
+                        commands: "M 6 6 L 18 18 M 18 6 L 6 18";
+                        stroke: Theme.text-secondary;
+                        stroke-width: 2;
+                    }
+
+                    cls-touch := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => { root.close-search(); }
+                    }
+                }
+            }
+
+            if root.search-result-count > 0 : Flickable {
+                vertical-stretch: 1;
+                viewport-height: root.search-result-count * 42px;
+
+                VerticalLayout {
+                    spacing: 4px;
+
+                    for hit in root.search-results : Rectangle {
+                        height: 38px;
+                        border-radius: 6px;
+                        background: hit-touch.has-hover ? Theme.bg-hover : transparent;
+
+                        VerticalLayout {
+                            padding-left: 8px;
+                            padding-right: 8px;
+                            alignment: center;
+
+                            Text {
+                                text: "Page " + hit.page-number;
+                                color: Theme.accent;
+                                font-size: 10.5px;
+                                font-weight: 700;
+                            }
+
+                            Text {
+                                text: hit.snippet;
+                                color: Theme.text-secondary;
+                                font-size: 11.5px;
+                                overflow: elide;
+                            }
+                        }
+
+                        hit-touch := TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => { root.jump-to-page(hit.page-number); }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // Presentation mode exit pill
+    if root.presentation-mode : Rectangle {
+        x: (parent.width - self.width) / 2;
+        y: parent.height - 52px;
+        width: 196px;
+        height: 34px;
+        border-radius: 17px;
+        background: #222226dd;
+        border-width: 1px;
+        border-color: #44444c;
+
+        Text {
+            text: "Exit Presentation (Esc / F5)";
+            color: #ffffff;
+            font-size: 12px;
+            font-weight: 500;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+
+        TouchArea {
+            mouse-cursor: pointer;
+            clicked => { root.exit-presentation(); }
+        }
+    }
+}

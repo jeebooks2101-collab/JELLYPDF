@@ -1,0 +1,439 @@
+import { Theme } from "../theme.slint";
+import { ThumbnailItem, OutlineRow, BookmarkRow } from "../types.slint";
+
+component ModeButton inherits Rectangle {
+    in property <bool> active: false;
+    callback clicked;
+
+    width: 34px;
+    height: 30px;
+    border-radius: 7px;
+    background: active ? Theme.accent-soft :
+                touch.has-hover ? Theme.bg-hover : transparent;
+
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+
+    @children
+}
+
+export component Sidebar inherits Rectangle {
+    in property <int> mode-index: 0; // 0=Thumbnails, 1=Outline, 2=Pages, 3=Bookmarks, 4=Attachments
+    in property <[ThumbnailItem]> thumbnails: [];
+    in property <[OutlineRow]> outline: [];
+    in property <[BookmarkRow]> bookmarks: [];
+    in property <[string]> attachments: [];
+
+    callback set-mode(int);
+    callback select-page(int);
+
+    width: 224px;
+    background: Theme.bg-sidebar;
+
+    // Right hairline border
+    Rectangle {
+        x: parent.width - 1px;
+        width: 1px;
+        height: parent.height;
+        background: Theme.border;
+    }
+
+    VerticalLayout {
+        // Scrollable mode content
+        Rectangle {
+            vertical-stretch: 1;
+            clip: true;
+
+            // Mode 0: Thumbnails strip
+            if root.mode-index == 0 : Flickable {
+                width: parent.width;
+                height: parent.height;
+                viewport-height: max(parent.height, root.thumbnails.length * 228px + 16px);
+
+                VerticalLayout {
+                    padding: 12px;
+                    spacing: 12px;
+                    alignment: start;
+
+                    for item in root.thumbnails : Rectangle {
+                        width: 198px;
+                        height: 214px;
+                        border-radius: 10px;
+                        background: item.is-active ? Theme.bg-active-card :
+                                    thumb-touch.has-hover ? Theme.bg-hover : transparent;
+
+                        VerticalLayout {
+                            padding: 8px;
+                            spacing: 6px;
+                            alignment: center;
+
+                            Rectangle {
+                                width: 152px;
+                                height: 174px;
+                                x: (parent.width - self.width) / 2;
+                                border-radius: 3px;
+                                background: #ffffff;
+                                border-width: 1px;
+                                border-color: item.is-active ? Theme.accent : Theme.border;
+                                clip: true;
+                                drop-shadow-blur: 6px;
+                                drop-shadow-offset-y: 2px;
+                                drop-shadow-color: #00000028;
+
+                                if item.has-image : Image {
+                                    width: parent.width;
+                                    height: parent.height;
+                                    source: item.image;
+                                    image-fit: contain;
+                                }
+
+                                if !item.has-image : Rectangle {
+                                    width: parent.width;
+                                    height: parent.height;
+                                    background: #f4f4f6;
+                                    Text {
+                                        text: "" + item.page-number;
+                                        color: #a1a1aa;
+                                        font-size: 16px;
+                                        font-weight: 600;
+                                        horizontal-alignment: center;
+                                        vertical-alignment: center;
+                                    }
+                                }
+
+                                // Tiny bookmark corner badge
+                                if item.is-bookmarked : Rectangle {
+                                    x: parent.width - 14px;
+                                    y: 4px;
+                                    width: 10px;
+                                    height: 12px;
+                                    border-radius: 2px;
+                                    background: Theme.accent;
+                                }
+                            }
+
+                            Text {
+                                text: "" + item.page-number;
+                                color: item.is-active ? Theme.accent : Theme.text-primary;
+                                font-size: 12px;
+                                font-weight: item.is-active ? 700 : 500;
+                                horizontal-alignment: center;
+                            }
+                        }
+
+                        thumb-touch := TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => { root.select-page(item.page-number); }
+                        }
+                    }
+
+                    if root.thumbnails.length == 0 : Text {
+                        text: "No document open";
+                        color: Theme.text-muted;
+                        font-size: 12px;
+                        horizontal-alignment: center;
+                    }
+                }
+            }
+
+            // Mode 1: Outline / TOC
+            if root.mode-index == 1 : Flickable {
+                width: parent.width;
+                height: parent.height;
+                viewport-height: max(parent.height, root.outline.length * 36px + 24px);
+
+                VerticalLayout {
+                    padding: 10px;
+                    spacing: 4px;
+
+                    if root.outline.length == 0 : Text {
+                        text: "No outline entries found";
+                        color: Theme.text-muted;
+                        font-size: 12px;
+                        horizontal-alignment: center;
+                    }
+
+                    for row in root.outline : Rectangle {
+                        height: 32px;
+                        border-radius: 6px;
+                        background: ot-touch.has-hover ? Theme.bg-hover : transparent;
+
+                        HorizontalLayout {
+                            padding-left: 8px + row.depth * 12px;
+                            padding-right: 8px;
+                            alignment: space-between;
+
+                            Text {
+                                text: row.title;
+                                color: Theme.text-primary;
+                                font-size: 12px;
+                                overflow: elide;
+                                vertical-alignment: center;
+                                horizontal-stretch: 1;
+                            }
+
+                            Text {
+                                text: "" + row.page-number;
+                                color: Theme.text-muted;
+                                font-size: 11px;
+                                vertical-alignment: center;
+                            }
+                        }
+
+                        ot-touch := TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => { root.select-page(row.page-number); }
+                        }
+                    }
+                }
+            }
+
+            // Mode 2: Compact Pages list
+            if root.mode-index == 2 : Flickable {
+                width: parent.width;
+                height: parent.height;
+                viewport-height: max(parent.height, root.thumbnails.length * 36px + 24px);
+
+                VerticalLayout {
+                    padding: 10px;
+                    spacing: 4px;
+
+                    for item in root.thumbnails : Rectangle {
+                        height: 32px;
+                        border-radius: 6px;
+                        background: item.is-active ? Theme.accent-soft :
+                                    pg-touch.has-hover ? Theme.bg-hover : transparent;
+
+                        HorizontalLayout {
+                            padding-left: 10px;
+                            padding-right: 10px;
+                            alignment: space-between;
+
+                            Text {
+                                text: "Page " + item.page-number;
+                                color: item.is-active ? Theme.accent : Theme.text-primary;
+                                font-size: 12px;
+                                font-weight: item.is-active ? 700 : 500;
+                                vertical-alignment: center;
+                            }
+
+                            if item.is-bookmarked : Text {
+                                text: "★";
+                                color: Theme.amber-text;
+                                font-size: 11px;
+                                vertical-alignment: center;
+                            }
+                        }
+
+                        pg-touch := TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => { root.select-page(item.page-number); }
+                        }
+                    }
+                }
+            }
+
+            // Mode 3: Bookmarks
+            if root.mode-index == 3 : Flickable {
+                width: parent.width;
+                height: parent.height;
+                viewport-height: max(parent.height, root.bookmarks.length * 38px + 24px);
+
+                VerticalLayout {
+                    padding: 10px;
+                    spacing: 4px;
+
+                    if root.bookmarks.length == 0 : Text {
+                        text: "No bookmarks yet.\nClick the ribbon icon in the toolbar.";
+                        color: Theme.text-muted;
+                        font-size: 12px;
+                        horizontal-alignment: center;
+                        wrap: word-wrap;
+                    }
+
+                    for bm in root.bookmarks : Rectangle {
+                        height: 34px;
+                        border-radius: 6px;
+                        background: bm-touch.has-hover ? Theme.bg-hover : transparent;
+
+                        HorizontalLayout {
+                            padding-left: 10px;
+                            padding-right: 10px;
+                            spacing: 8px;
+
+                            Text {
+                                text: bm.label;
+                                color: Theme.text-primary;
+                                font-size: 12px;
+                                font-weight: 600;
+                                vertical-alignment: center;
+                            }
+                        }
+
+                        bm-touch := TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => { root.select-page(bm.page-number); }
+                        }
+                    }
+                }
+            }
+
+            // Mode 4: Attachments
+            if root.mode-index == 4 : Flickable {
+                width: parent.width;
+                height: parent.height;
+                viewport-height: max(parent.height, root.attachments.length * 36px + 24px);
+
+                VerticalLayout {
+                    padding: 10px;
+                    spacing: 4px;
+
+                    if root.attachments.length == 0 : Text {
+                        text: "No embedded attachments";
+                        color: Theme.text-muted;
+                        font-size: 12px;
+                        horizontal-alignment: center;
+                    }
+
+                    for name in root.attachments : Rectangle {
+                        height: 32px;
+                        border-radius: 6px;
+                        background: Theme.bg-surface-elevated;
+
+                        Text {
+                            x: 10px;
+                            width: parent.width - 20px;
+                            height: parent.height;
+                            text: name;
+                            color: Theme.text-primary;
+                            font-size: 12px;
+                            overflow: elide;
+                            vertical-alignment: center;
+                        }
+                    }
+                }
+            }
+        }
+
+        // Bottom 5-icon mode switcher bar
+        Rectangle {
+            height: 44px;
+            background: Theme.bg-sidebar-footer;
+
+            Rectangle {
+                y: 0;
+                width: parent.width;
+                height: 1px;
+                background: Theme.border;
+            }
+
+            HorizontalLayout {
+                padding-left: 8px;
+                padding-right: 8px;
+                alignment: space-between;
+
+                // Thumbnails (grid)
+                ModeButton {
+                    active: root.mode-index == 0;
+                    clicked => { root.set-mode(0); }
+
+                    Path {
+                        width: 15px;
+                        height: 15px;
+                        x: (parent.width - self.width) / 2;
+                        y: (parent.height - self.height) / 2;
+                        viewbox-x: 0;
+                        viewbox-y: 0;
+                        viewbox-width: 24;
+                        viewbox-height: 24;
+                        commands: "M 4 4 L 10 4 L 10 10 L 4 10 Z M 14 4 L 20 4 L 20 10 L 14 10 Z M 4 14 L 10 14 L 10 20 L 4 20 Z M 14 14 L 20 14 L 20 20 L 14 20 Z";
+                        stroke: root.mode-index == 0 ? Theme.accent : Theme.text-secondary;
+                        stroke-width: 1.8;
+                    }
+                }
+
+                // Outline / TOC
+                ModeButton {
+                    active: root.mode-index == 1;
+                    clicked => { root.set-mode(1); }
+
+                    Path {
+                        width: 15px;
+                        height: 15px;
+                        x: (parent.width - self.width) / 2;
+                        y: (parent.height - self.height) / 2;
+                        viewbox-x: 0;
+                        viewbox-y: 0;
+                        viewbox-width: 24;
+                        viewbox-height: 24;
+                        commands: "M 4 6 L 20 6 M 4 12 L 14 12 M 4 18 L 18 18";
+                        stroke: root.mode-index == 1 ? Theme.accent : Theme.text-secondary;
+                        stroke-width: 2;
+                    }
+                }
+
+                // Pages list
+                ModeButton {
+                    active: root.mode-index == 2;
+                    clicked => { root.set-mode(2); }
+
+                    Path {
+                        width: 15px;
+                        height: 15px;
+                        x: (parent.width - self.width) / 2;
+                        y: (parent.height - self.height) / 2;
+                        viewbox-x: 0;
+                        viewbox-y: 0;
+                        viewbox-width: 24;
+                        viewbox-height: 24;
+                        commands: "M 5 4 L 19 4 L 19 16 L 11 16 L 6 20 L 6 16 L 5 16 Z";
+                        stroke: root.mode-index == 2 ? Theme.accent : Theme.text-secondary;
+                        stroke-width: 1.8;
+                    }
+                }
+
+                // Bookmarks
+                ModeButton {
+                    active: root.mode-index == 3;
+                    clicked => { root.set-mode(3); }
+
+                    Path {
+                        width: 15px;
+                        height: 15px;
+                        x: (parent.width - self.width) / 2;
+                        y: (parent.height - self.height) / 2;
+                        viewbox-x: 0;
+                        viewbox-y: 0;
+                        viewbox-width: 24;
+                        viewbox-height: 24;
+                        commands: "M 6 4 L 18 4 L 18 20 L 12 15.5 L 6 20 Z";
+                        stroke: root.mode-index == 3 ? Theme.accent : Theme.text-secondary;
+                        stroke-width: 1.8;
+                    }
+                }
+
+                // Attachments
+                ModeButton {
+                    active: root.mode-index == 4;
+                    clicked => { root.set-mode(4); }
+
+                    Path {
+                        width: 15px;
+                        height: 15px;
+                        x: (parent.width - self.width) / 2;
+                        y: (parent.height - self.height) / 2;
+                        viewbox-x: 0;
+                        viewbox-y: 0;
+                        viewbox-width: 24;
+                        viewbox-height: 24;
+                        commands: "M 16.5 6.5 L 8.5 14.5 A 2.5 2.5 0 0 0 12 18 L 19 11 A 4.5 4.5 0 0 0 12.6 4.6 L 5.6 11.6 A 6.5 6.5 0 0 0 14.8 20.8 L 20.5 15";
+                        stroke: root.mode-index == 4 ? Theme.accent : Theme.text-secondary;
+                        stroke-width: 1.75;
+                    }
+                }
+            }
+        }
+    }
+}

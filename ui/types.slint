@@ -1,0 +1,39 @@
+export struct TabItem {
+    index: int,
+    title: string,
+    subtitle: string,
+    is-active: bool,
+}
+
+export struct PageViewItem {
+    page-number: int,
+    width-px: float,
+    height-px: float,
+    image: image,
+    is-ready: bool,
+    is-current: bool,
+}
+
+export struct ThumbnailItem {
+    page-number: int,
+    image: image,
+    has-image: bool,
+    is-active: bool,
+    is-bookmarked: bool,
+}
+
+export struct OutlineRow {
+    title: string,
+    page-number: int,
+    depth: int,
+}
+
+export struct BookmarkRow {
+    page-number: int,
+    label: string,
+}
+
+export struct SearchHitItem {
+    page-number: int,
+    snippet: string,
+}

@@ -1,0 +1,67 @@
+export global Theme {
+    in-out property <bool> dark-mode: true;
+    // 0 = Classic, 1 = Ember, 2 = Indigo, 3 = Emerald
+    in-out property <int> palette-index: 0;
+
+    // Blue Light Filter overlay tokens updated from Rust
+    in-out property <bool> blue-light-enabled: true;
+    in-out property <color> blue-light-warm-color: #ffbd570f;
+    in-out property <color> blue-light-dim-color: #0000000a;
+    in-out property <bool> tint-entire-window: true;
+
+    // Chrome surfaces matching reference screenshots
+    out property <color> bg-topbar: dark-mode ? #1e1e1e : #f5f5f4;
+    out property <color> bg-sidebar: dark-mode ? #222222 : #ebebea;
+    out property <color> bg-sidebar-footer: dark-mode ? #1c1c1c : #e8e8e6;
+    out property <color> bg-canvas: dark-mode ? #161616 : #f2f2f0;
+    out property <color> bg-surface: dark-mode ? #262626 : #ffffff;
+    out property <color> bg-surface-elevated: dark-mode ? #2c2c2e : #f7f7f6;
+    out property <color> bg-hover: dark-mode ? #323236 : #e4e4e2;
+    out property <color> bg-active-card: dark-mode ? #363a42 : #e0e0de;
+    out property <color> bg-input: dark-mode ? #2e2e30 : #e6e6e4;
+    out property <color> bg-modal-backdrop: #00000088;
+    out property <color> bg-keycap: dark-mode ? #2b2b2e : #efefed;
+
+    // Borders & dividers
+    out property <color> border: dark-mode ? #343438 : #d8d8d5;
+    out property <color> border-subtle: dark-mode ? #2b2b2f : #e2e2df;
+    out property <color> border-strong: dark-mode ? #46464d : #c6c6c2;
+
+    // Typography
+    out property <color> text-primary: dark-mode ? #f4f4f5 : #18181b;
+    out property <color> text-secondary: dark-mode ? #a1a1aa : #52525b;
+    out property <color> text-muted: dark-mode ? #7a7a84 : #71717a;
+
+    // Color theme accent palettes: Classic, Ember, Indigo, Emerald
+    out property <color> accent:
+        palette-index == 1 ? #ff4f1f :
+        palette-index == 2 ? #635bff :
+        palette-index == 3 ? #10b981 :
+        #3b82f6;
+
+    out property <color> accent-hover:
+        palette-index == 1 ? #e64316 :
+        palette-index == 2 ? #5249e8 :
+        palette-index == 3 ? #059669 :
+        #2563eb;
+
+    out property <color> accent-soft:
+        palette-index == 1 ? (dark-mode ? #3d2119 : #ffede7) :
+        palette-index == 2 ? (dark-mode ? #252242 : #eeedff) :
+        palette-index == 3 ? (dark-mode ? #17332a : #e6f9f2) :
+        (dark-mode ? #1f2d42 : #e8f1ff);
+
+    // Blue light amber accent
+    out property <color> amber: #f59e0b;
+    out property <color> amber-soft: dark-mode ? #3a2d15 : #fef3c7;
+    out property <color> amber-text: dark-mode ? #fbbf24 : #d97706;
+
+    // Floating zoom buttons
+    out property <color> fab-bg: dark-mode ? #3a3a3d : #4f4f4f;
+    out property <color> fab-hover: dark-mode ? #4a4a4f : #3d3d3d;
+    out property <color> fab-fg: #ffffff;
+
+    // Danger / status colors
+    out property <color> status-ok: #10b981;
+    out property <color> status-warn: #f59e0b;
+}

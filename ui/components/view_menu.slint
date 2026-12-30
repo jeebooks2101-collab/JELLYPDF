@@ -1,0 +1,219 @@
+import { Theme } from "../theme.slint";
+
+component MenuRow inherits Rectangle {
+    in property <string> label;
+    in property <string> right-text: "";
+    in property <color> right-color: Theme.text-secondary;
+    in property <bool> right-bold: false;
+    callback clicked;
+
+    height: 36px;
+    border-radius: 7px;
+    background: touch.has-hover ? Theme.bg-hover : transparent;
+
+    HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 12px;
+        alignment: space-between;
+
+        HorizontalLayout {
+            spacing: 10px;
+            @children
+            Text {
+                text: root.label;
+                color: Theme.text-primary;
+                font-size: 13px;
+                vertical-alignment: center;
+            }
+        }
+
+        if root.right-text != "" : Text {
+            text: root.right-text;
+            color: root.right-color;
+            font-size: 12.5px;
+            font-weight: root.right-bold ? 700 : 500;
+            vertical-alignment: center;
+        }
+    }
+
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+export component ViewMenu inherits Rectangle {
+    in property <int> zoom-percent: 100;
+    in property <bool> continuous: true;
+    in property <bool> dual-page: false;
+
+    callback rotate-cw;
+    callback fit-page;
+    callback fit-width;
+    callback toggle-continuous;
+    callback toggle-dual-page;
+    callback toggle-presentation;
+    callback open-properties;
+    callback open-shortcuts;
+
+    width: 226px;
+    height: 344px;
+    border-radius: 12px;
+    background: Theme.bg-surface;
+    border-width: 1px;
+    border-color: Theme.border;
+    drop-shadow-blur: 24px;
+    drop-shadow-offset-y: 8px;
+    drop-shadow-color: #00000066;
+
+    VerticalLayout {
+        padding: 6px;
+        spacing: 2px;
+
+        // Rotate clockwise row
+        Rectangle {
+            height: 36px;
+            border-radius: 7px;
+            background: rot-touch.has-hover ? Theme.bg-hover : transparent;
+
+            HorizontalLayout {
+                padding-left: 12px;
+                padding-right: 12px;
+                alignment: space-between;
+
+                Text {
+                    text: "Rotate";
+                    color: Theme.text-secondary;
+                    font-size: 13px;
+                    vertical-alignment: center;
+                }
+
+                Path {
+                    width: 15px;
+                    height: 15px;
+                    y: (parent.height - self.height) / 2;
+                    viewbox-x: 0;
+                    viewbox-y: 0;
+                    viewbox-width: 24;
+                    viewbox-height: 24;
+                    commands: "M 20 12 A 8 8 0 1 1 17.5 6.2 M 20 4 L 20 8.5 L 15.5 8.5";
+                    stroke: Theme.text-primary;
+                    stroke-width: 1.9;
+                }
+            }
+
+            rot-touch := TouchArea {
+                mouse-cursor: pointer;
+                clicked => { root.rotate-cw(); }
+            }
+        }
+
+        // Zoom readout row
+        MenuRow {
+            label: "Zoom";
+            right-text: root.zoom-percent + "%";
+            right-color: Theme.text-primary;
+            right-bold: true;
+            clicked => { root.fit-width(); }
+        }
+
+        Rectangle { height: 1px; background: Theme.border-subtle; }
+
+        MenuRow {
+            label: "Fit Page";
+            clicked => { root.fit-page(); }
+        }
+
+        MenuRow {
+            label: "Fit Width";
+            clicked => { root.fit-width(); }
+        }
+
+        Rectangle { height: 1px; background: Theme.border-subtle; }
+
+        MenuRow {
+            label: "Continuous";
+            right-text: root.continuous ? "On" : "Off";
+            right-color: Theme.accent;
+            clicked => { root.toggle-continuous(); }
+
+            Path {
+                width: 15px;
+                height: 15px;
+                y: (parent.height - self.height) / 2;
+                viewbox-x: 0;
+                viewbox-y: 0;
+                viewbox-width: 24;
+                viewbox-height: 24;
+                commands: "M 7 4 L 18 4 L 18 20 L 7 20 Z M 4 7 L 7 7 M 10 9 L 15 9 M 10 13 L 15 13";
+                stroke: Theme.text-muted;
+                stroke-width: 1.7;
+            }
+        }
+
+        MenuRow {
+            label: "Dual Page";
+            right-text: root.dual-page ? "On" : "Off";
+            right-color: Theme.accent;
+            clicked => { root.toggle-dual-page(); }
+
+            Path {
+                width: 15px;
+                height: 15px;
+                y: (parent.height - self.height) / 2;
+                viewbox-x: 0;
+                viewbox-y: 0;
+                viewbox-width: 24;
+                viewbox-height: 24;
+                commands: "M 4 5 L 20 5 L 20 19 L 4 19 Z M 12 5 L 12 19";
+                stroke: Theme.text-muted;
+                stroke-width: 1.7;
+            }
+        }
+
+        MenuRow {
+            label: "Presentation";
+            right-text: "F5";
+            right-color: Theme.text-muted;
+            clicked => { root.toggle-presentation(); }
+
+            Path {
+                width: 15px;
+                height: 15px;
+                y: (parent.height - self.height) / 2;
+                viewbox-x: 0;
+                viewbox-y: 0;
+                viewbox-width: 24;
+                viewbox-height: 24;
+                commands: "M 14 4 L 20 4 L 20 10 M 10 20 L 4 20 L 4 14 M 20 4 L 13 11 M 4 20 L 11 13";
+                stroke: Theme.text-muted;
+                stroke-width: 1.7;
+            }
+        }
+
+        Rectangle { height: 1px; background: Theme.border-subtle; }
+
+        MenuRow {
+            label: "Properties";
+            clicked => { root.open-properties(); }
+
+            Path {
+                width: 15px;
+                height: 15px;
+                y: (parent.height - self.height) / 2;
+                viewbox-x: 0;
+                viewbox-y: 0;
+                viewbox-width: 24;
+                viewbox-height: 24;
+                commands: "M 12 3 A 9 9 0 1 0 12 21 A 9 9 0 1 0 12 3 Z M 12 11 L 12 16 M 12 8 L 12 8.5";
+                stroke: Theme.text-muted;
+                stroke-width: 1.7;
+            }
+        }
+
+        MenuRow {
+            label: "Keyboard Shortcuts";
+            clicked => { root.open-shortcuts(); }
+        }
+    }
+}
